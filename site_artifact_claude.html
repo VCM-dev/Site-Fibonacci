@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fibonacci Explorer</title>
+<style>
+  /* ===== RESET & BASE ===== */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0d0d1a;
+    --bg2: #12122a;
+    --bg3: #1a1a3e;
+    --card: #1e1e42;
+    --accent: #7c3aed;
+    --accent2: #a855f7;
+    --gold: #f59e0b;
+    --green: #10b981;
+    --red: #ef4444;
+    --text: #e2e8f0;
+    --text2: #94a3b8;
+    --border: #2d2d6b;
+    --radius: 14px;
+    --shadow: 0 8px 32px rgba(124,58,237,0.15);
+  }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* ===== NAV ===== */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    background: rgba(13,13,26,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+    padding: 0 24px; height: 60px;
+  }
+  nav .logo { font-size: 1.3rem; font-weight: 700; color: var(--accent2); margin-right: auto; }
+  nav .logo span { color: var(--gold); }
+  nav a {
+    color: var(--text2); text-decoration: none; font-size: .88rem;
+    padding: 6px 14px; border-radius: 8px; transition: all .2s;
+  }
+  nav a:hover, nav a.active { background: var(--bg3); color: var(--text); }
+
+  /* ===== SECTIONS ===== */
+  main { padding-top: 60px; }
+  section { min-height: 100vh; padding: 60px 24px; max-width: 1100px; margin: 0 auto; }
+  section:not(:last-child) { border-bottom: 1px solid var(--border); }
+
+  h1 { font-size: clamp(2rem,5vw,3.2rem); font-weight: 800; line-height: 1.15; }
+  h2 { font-size: clamp(1.4rem,3vw,2rem); font-weight: 700; margin-bottom: 24px; }
+  h3 { font-size: 1.15rem; font-weight: 600; margin-bottom: 10px; }
+  p { color: var(--text2); margin-bottom: 12px; }
+  strong { color: var(--text); }
+
+  .badge {
+    display: inline-block; background: var(--bg3); border: 1px solid var(--border);
+    color: var(--accent2); font-size: .75rem; font-weight: 600;
+    padding: 3px 12px; border-radius: 20px; margin-bottom: 16px;
+    letter-spacing: .05em; text-transform: uppercase;
+  }
+
+  /* ===== HERO ===== */
+  #intro { display: flex; flex-direction: column; justify-content: center; padding-top: 80px; }
+  .hero-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
+  @media(max-width:768px){ .hero-grid { grid-template-columns: 1fr; } }
+  .hero-text p { font-size: 1.1rem; margin-top: 16px; }
+  .formula-box {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 24px; margin-top: 24px;
+    box-shadow: var(--shadow);
+  }
+  .formula-box .f { font-size: 1.3rem; color: var(--accent2); font-weight: 700; text-align: center; padding: 8px 0; }
+  .formula-box .sub { font-size: .85rem; color: var(--text2); text-align: center; }
+
+  /* Sequence animation */
+  #seq-display { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 8px; }
+  .seq-num {
+    width: 52px; height: 52px; border-radius: 10px;
+    background: var(--bg3); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: .95rem; font-weight: 700; color: var(--accent2);
+    opacity: 0; transform: scale(.7);
+    transition: opacity .4s, transform .4s, background .3s;
+  }
+  .seq-num.visible { opacity: 1; transform: scale(1); }
+  .seq-num.highlight { background: var(--accent); color: #fff; border-color: var(--accent2); }
+
+  .hero-visual { display: flex; flex-direction: column; align-items: center; gap: 20px; }
+  canvas#spiralCanvas {
+    border-radius: 12px; border: 1px solid var(--border);
+    background: var(--card); max-width: 100%;
+  }
+
+  /* ===== REAL LIFE ===== */
+  .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px,1fr)); gap: 20px; margin-top: 32px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 24px;
+    transition: transform .25s, box-shadow .25s, border-color .25s;
+    cursor: default;
+  }
+  .card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 12px 40px rgba(124,58,237,0.25);
+    border-color: var(--accent);
+  }
+  .card-icon { font-size: 2.5rem; margin-bottom: 12px; }
+  .card p { margin: 0; font-size: .9rem; }
+  .card .fib-tag {
+    display: inline-block; margin-top: 12px; font-size: .78rem;
+    background: rgba(124,58,237,.2); color: var(--accent2);
+    padding: 2px 10px; border-radius: 20px;
+  }
+
+  /* Golden ratio vis */
+  .golden-vis { display: flex; align-items: center; justify-content: center; margin-top: 32px; }
+  canvas#goldenCanvas { border-radius: 12px; border: 1px solid var(--border); max-width: 100%; }
+
+  /* ===== GAME ===== */
+  #game { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .game-container {
+    width: 100%; max-width: 680px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 20px; padding: 36px;
+    box-shadow: var(--shadow);
+  }
+
+  /* Difficulty selector */
+  .diff-row { display: flex; gap: 10px; justify-content: center; margin-bottom: 28px; }
+  .diff-btn {
+    padding: 8px 22px; border-radius: 30px; border: 1.5px solid var(--border);
+    background: var(--bg3); color: var(--text2); font-weight: 600;
+    cursor: pointer; transition: all .2s; font-size: .88rem;
+  }
+  .diff-btn:hover { border-color: var(--accent); color: var(--text); }
+  .diff-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* Score row */
+  .score-row {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 28px; flex-wrap: wrap; gap: 12px;
+  }
+  .score-box { text-align: center; }
+  .score-box .label { font-size: .75rem; color: var(--text2); text-transform: uppercase; letter-spacing: .06em; }
+  .score-box .val { font-size: 1.8rem; font-weight: 800; color: var(--accent2); }
+  .score-box.gold .val { color: var(--gold); }
+
+  /* Timer ring */
+  .timer-wrap { position: relative; width: 70px; height: 70px; }
+  #timerRing { transform: rotate(-90deg); }
+  #timerCircle { transition: stroke-dashoffset .9s linear; stroke: var(--accent2); }
+  .timer-num {
+    position: absolute; inset: 0; display: flex;
+    align-items: center; justify-content: center;
+    font-size: 1.3rem; font-weight: 800; color: var(--text);
+  }
+
+  /* Sequence display */
+  .seq-game { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-bottom: 28px; min-height: 60px; }
+  .seq-game .n {
+    min-width: 52px; height: 52px; padding: 0 8px;
+    border-radius: 10px; background: var(--bg3);
+    border: 1.5px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 1rem; color: var(--accent2);
+    animation: popIn .3s ease both;
+  }
+  .seq-game .n.question {
+    background: rgba(124,58,237,.15); border-color: var(--accent2);
+    color: var(--text2); font-size: 1.4rem;
+  }
+  @keyframes popIn { from { transform: scale(.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  /* Input + Submit */
+  .input-row { display: flex; gap: 12px; }
+  #answerInput {
+    flex: 1; padding: 14px 18px; border-radius: 12px;
+    border: 2px solid var(--border); background: var(--bg2);
+    color: var(--text); font-size: 1.15rem; font-weight: 700;
+    outline: none; transition: border-color .2s;
+  }
+  #answerInput:focus { border-color: var(--accent); }
+  #answerInput.correct { border-color: var(--green); box-shadow: 0 0 0 3px rgba(16,185,129,.2); }
+  #answerInput.wrong   { border-color: var(--red);   box-shadow: 0 0 0 3px rgba(239,68,68,.2); }
+
+  .btn {
+    padding: 14px 26px; border-radius: 12px; border: none;
+    font-weight: 700; font-size: 1rem; cursor: pointer; transition: all .2s;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent2); transform: translateY(-1px); }
+  .btn-ghost { background: var(--bg3); color: var(--text2); border: 1.5px solid var(--border); }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--text); }
+
+  /* Feedback */
+  #feedback {
+    text-align: center; min-height: 28px; margin-top: 16px;
+    font-weight: 700; font-size: 1rem; transition: opacity .3s;
+  }
+  #feedback.correct { color: var(--green); }
+  #feedback.wrong   { color: var(--red); }
+
+  /* Start / Game over overlay */
+  .overlay {
+    text-align: center; padding: 12px 0;
+    display: flex; flex-direction: column; align-items: center; gap: 16px;
+  }
+  .overlay h2 { color: var(--text); }
+  .overlay .big-score { font-size: 3.5rem; font-weight: 900; color: var(--accent2); }
+  .overlay .record-msg { color: var(--gold); font-weight: 700; font-size: 1.1rem; display: none; }
+
+  .btn-row { display: flex; gap: 12px; justify-content: center; }
+
+  /* Leaderboard */
+  .leaderboard { margin-top: 28px; }
+  .leaderboard h3 { color: var(--gold); margin-bottom: 12px; text-align: center; }
+  .lb-entry {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 14px; border-radius: 8px; background: var(--bg3);
+    border: 1px solid var(--border); margin-bottom: 6px; font-size: .9rem;
+  }
+  .lb-entry .rank { color: var(--gold); font-weight: 700; margin-right: 10px; }
+  .lb-entry .pts { color: var(--accent2); font-weight: 700; }
+
+  /* ===== RESPONSIVE ===== */
+  @media(max-width:500px){
+    .game-container { padding: 20px 14px; }
+    .diff-row { flex-wrap: wrap; }
+    .score-row { justify-content: center; }
+    .input-row { flex-direction: column; }
+  }
+
+  /* ===== SCROLL REVEAL ===== */
+  .reveal { opacity: 0; transform: translateY(30px); transition: opacity .6s, transform .6s; }
+  .reveal.in { opacity: 1; transform: none; }
+</style>
+</head>
+<body>
+
+<!-- ===== NAV ===== -->
+<nav>
+  <div class="logo">Fib<span>∞</span>nacci</div>
+  <a href="#intro" onclick="setActive(this)">Teorie</a>
+  <a href="#reallife" onclick="setActive(this)">Exemple</a>
+  <a href="#game" onclick="setActive(this)">Joc</a>
+  <a href="#cpp" onclick="setActive(this)">C++</a>
+</nav>
+
+<main>
+
+<!-- ===== 1. INTRO ===== -->
+<section id="intro">
+  <div class="hero-grid">
+    <div class="hero-text reveal">
+      <div class="badge">Teorie</div>
+      <h1>Șirul lui <span style="color:var(--accent2)">Fibonacci</span></h1>
+      <p>Un șir magic în care <strong>fiecare număr este suma celor două anterioare</strong>. Simplu de înțeles, surprinzător de prezent în natură, artă și matematică.</p>
+
+      <div class="formula-box">
+        <div class="f">F(n) = F(n−1) + F(n−2)</div>
+        <div class="sub">cu F(0) = 0 și F(1) = 1</div>
+      </div>
+
+      <p style="margin-top:20px">Imaginează-ți că ai <strong>0 iepuri</strong>. Apare un iepure → <strong>1</strong>. Se înmulțesc: → <strong>1, 2, 3, 5, 8…</strong> Natura numără exact așa.</p>
+
+      <p>Raportul dintre doi termeni consecutivi se apropie tot mai mult de <strong style="color:var(--gold)">φ ≈ 1.618</strong> — numărul de aur.</p>
+    </div>
+    <div class="hero-visual reveal">
+      <div id="seq-display"></div>
+      <canvas id="spiralCanvas" width="300" height="300"></canvas>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 2. REAL LIFE ===== -->
+<section id="reallife">
+  <div class="reveal">
+    <div class="badge">Exemple Reale</div>
+    <h2>Fibonacci în lumea noastră</h2>
+    <p>Matematica se ascunde în cele mai frumoase locuri din natură și artă.</p>
+  </div>
+
+  <div class="cards-grid">
+    <div class="card reveal">
+      <div class="card-icon">🐚</div>
+      <h3>Cochilia nautilului</h3>
+      <p>Spirala perfectă a cochiliei respectă raportul de aur — fiecare curbă este de φ ori mai mare decât cea anterioară, creând o formă autosimilară.</p>
+      <span class="fib-tag">Spirală logaritmică</span>
+    </div>
+    <div class="card reveal">
+      <div class="card-icon">🌻</div>
+      <h3>Semințele de floarea-soarelui</h3>
+      <p>Semințele formează două serii de spirale — una cu <strong>34</strong> spirale și alta cu <strong>55</strong>. Ambele sunt numere Fibonacci consecutive!</p>
+      <span class="fib-tag">34 & 55 spirale</span>
+    </div>
+    <div class="card reveal">
+      <div class="card-icon">🌿</div>
+      <h3>Fillotaxia frunzelor</h3>
+      <p>Unghiul dintre frunze consecutive pe o tulpină este de aprox. <strong>137.5°</strong> — „unghiul de aur" — maximizând lumina captată.</p>
+      <span class="fib-tag">137.5° unghi de aur</span>
+    </div>
+    <div class="card reveal">
+      <div class="card-icon">🏛️</div>
+      <h3>Partenonul din Atena</h3>
+      <p>Proporțiile fațadei (lățime / înălțime ≈ φ) creează acea senzație de armonie vizuală perfectă care a fascinat de milenii.</p>
+      <span class="fib-tag">φ ≈ 1.618</span>
+    </div>
+    <div class="card reveal">
+      <div class="card-icon">🎨</div>
+      <h3>Arta și compoziția</h3>
+      <p>„Omul Vitruvian" al lui Da Vinci și secțiunile multor capodopere urmează raportul de aur — de la proporțiile corpului la aranjarea elementelor.</p>
+      <span class="fib-tag">Da Vinci, Michelangelo</span>
+    </div>
+    <div class="card reveal">
+      <div class="card-icon">📱</div>
+      <h3>Design modern</h3>
+      <p>Logo-ul Twitter, Apple, layout-uri web — designerii folosesc grila Fibonacci pentru spațiere și proporții care „par naturale" ochiului uman.</p>
+      <span class="fib-tag">UI/UX & Branding</span>
+    </div>
+    <div class="card reveal">
+      <div class="card-icon">🎵</div>
+      <h3>Muzică</h3>
+      <p>O octavă are <strong>13</strong> note. Scala are <strong>8</strong> note. Un acord major — <strong>5</strong> note. Toate Fibonacci. Beethoven și Debussy le-au folosit conștient.</p>
+      <span class="fib-tag">5, 8, 13 note</span>
+    </div>
+    <div class="card reveal">
+      <div class="card-icon">🌀</div>
+      <h3>Galaxii spirale</h3>
+      <p>Brațele spiralate ale galaxiei noastre urmează aproximativ spirale logaritmice bazate pe raportul de aur. Fibonacci la scară cosmică!</p>
+      <span class="fib-tag">Calea Lactee</span>
+    </div>
+  </div>
+
+  <div class="golden-vis reveal" style="margin-top:40px; flex-direction:column; gap:12px;">
+    <h3 style="color:var(--gold)">Raportul de Aur — convergență Fibonacci</h3>
+    <canvas id="goldenCanvas" width="680" height="200"></canvas>
+    <p style="font-size:.82rem; text-align:center">Raportul F(n)/F(n-1) converge spre φ = 1.61803398…</p>
+  </div>
+</section>
+
+<!-- ===== 3. GAME ===== -->
+<section id="game">
+  <div class="reveal" style="text-align:center; margin-bottom:36px;">
+    <div class="badge">Mini-Joc</div>
+    <h2>Completează Șirul!</h2>
+    <p>Găsește numărul lipsă înainte să expire timpul. Dificultatea crește cu fiecare răspuns corect.</p>
+  </div>
+
+  <div class="game-container reveal">
+
+    <!-- Difficulty -->
+    <div class="diff-row" id="diffRow">
+      <button class="diff-btn active" data-diff="easy" onclick="setDiff(this)">🟢 Ușor</button>
+      <button class="diff-btn" data-diff="medium" onclick="setDiff(this)">🟡 Mediu</button>
+      <button class="diff-btn" data-diff="hard" onclick="setDiff(this)">🔴 Dificil</button>
+    </div>
+
+    <!-- Score + Timer -->
+    <div class="score-row" id="scoreRow" style="display:none;">
+      <div class="score-box">
+        <div class="label">Scor</div>
+        <div class="val" id="scoreVal">0</div>
+      </div>
+      <div class="timer-wrap">
+        <svg id="timerRing" width="70" height="70" viewBox="0 0 70 70">
+          <circle cx="35" cy="35" r="30" fill="none" stroke="var(--border)" stroke-width="6"/>
+          <circle id="timerCircle" cx="35" cy="35" r="30" fill="none"
+            stroke-width="6" stroke-linecap="round"
+            stroke-dasharray="188.5" stroke-dashoffset="0"/>
+        </svg>
+        <div class="timer-num" id="timerNum">10</div>
+      </div>
+      <div class="score-box gold">
+        <div class="label">Record</div>
+        <div class="val" id="hiScoreVal">0</div>
+      </div>
+    </div>
+
+    <!-- Sequence -->
+    <div class="seq-game" id="seqGame"></div>
+
+    <!-- Input -->
+    <div class="input-row" id="inputRow" style="display:none;">
+      <input type="number" id="answerInput" placeholder="Răspunsul tău…" autocomplete="off" />
+      <button class="btn btn-primary" onclick="submitAnswer()">✓</button>
+    </div>
+    <div id="feedback"></div>
+
+    <!-- Start overlay -->
+    <div class="overlay" id="startOverlay">
+      <div style="font-size:3rem">🌀</div>
+      <h2>Ești gata?</h2>
+      <p style="color:var(--text2); max-width:340px">Completează șirul Fibonacci în timp limitat. Dificultatea crește progresiv!</p>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="startGame()">▶ Start</button>
+      </div>
+    </div>
+
+    <!-- Game over overlay -->
+    <div class="overlay" id="gameOverOverlay" style="display:none;">
+      <div style="font-size:2.5rem">💥</div>
+      <h2>Game Over!</h2>
+      <div class="big-score" id="finalScore">0</div>
+      <div class="record-msg" id="recordMsg">🏆 Nou Record Personal!</div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="startGame()">🔄 Restart</button>
+      </div>
+
+      <!-- Leaderboard -->
+      <div class="leaderboard" id="leaderboard">
+        <h3>🏅 Top Scoruri</h3>
+        <div id="lbEntries"></div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ===== 4. C++ SECTION ===== -->
+<section id="cpp">
+  <div class="reveal">
+    <div class="badge">Implementare</div>
+    <h2>Șirul lui Fibonacci în C++</h2>
+    <p>Mai jos ai o implementare simplă a șirului Fibonacci în C++. Codul citește un număr <strong>n</strong> și afișează primele n valori din șir.</p>
+  </div>
+
+  <div class="game-container reveal" style="margin-top:30px;">
+    
+    <pre style="background:#0b0b18; padding:20px; border-radius:12px; overflow:auto; border:1px solid var(--border);">
+<code>#include &lt;iostream&gt;
+using namespace std;
+
+int main() {
+    int n;
+    cout &lt;&lt; "Introdu n: ";
+    cin &gt;&gt; n;
+
+    int a = 0, b = 1;
+
+    cout &lt;&lt; "Sirul Fibonacci: ";
+
+    for(int i = 0; i &lt; n; i++) {
+        cout &lt;&lt; a &lt;&lt; " ";
+        int next = a + b;
+        a = b;
+        b = next;
+    }
+
+    return 0;
+}
+</code>
+    </pre>
+
+    <div style="margin-top:20px; text-align:center;">
+      <p style="margin-bottom:10px;">Testează codul direct online:</p>
+      <a href="https://www.onlinegdb.com/online_c++_compiler" target="_blank" 
+         class="btn btn-primary">
+        ▶ Deschide OnlineGDB
+      </a>
+    </div>
+
+  </div>
+</section>
+
+</main>
+
+<script>
+/* ============================================================
+   UTILITIES
+============================================================ */
+function generateFibonacci(count, start = 0) {
+  // Generate Fibonacci sequence of `count` terms starting from index `start`
+  const base = [0, 1];
+  while (base.length < start + count + 2) {
+    base.push(base[base.length-1] + base[base.length-2]);
+  }
+  return base.slice(start, start + count);
+}
+
+/* ============================================================
+   SEQUENCE ANIMATION (Intro)
+============================================================ */
+(function buildSeqDisplay() {
+  const fibs = generateFibonacci(10);
+  const container = document.getElementById('seq-display');
+  fibs.forEach((n, i) => {
+    const el = document.createElement('div');
+    el.className = 'seq-num';
+    el.textContent = n;
+    container.appendChild(el);
+    setTimeout(() => {
+      el.classList.add('visible');
+      if (i === fibs.length - 1) el.classList.add('highlight');
+    }, 200 + i * 150);
+  });
+  // Cycle highlight
+  let idx = 0;
+  setInterval(() => {
+    container.querySelectorAll('.seq-num').forEach(e => e.classList.remove('highlight'));
+    idx = (idx + 1) % fibs.length;
+    container.querySelectorAll('.seq-num')[idx].classList.add('highlight');
+  }, 1000);
+})();
+
+/* ============================================================
+   SPIRAL CANVAS (Intro)
+============================================================ */
+(function drawSpiral() {
+  const canvas = document.getElementById('spiralCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const cx = W / 2, cy = H / 2;
+
+  function drawArc(cx, cy, r, startAngle, endAngle, color) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, startAngle, endAngle);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  ctx.clearRect(0, 0, W, H);
+
+  const fibs = [1, 1, 2, 3, 5, 8, 13, 21, 34];
+  const scale = 3.5;
+  const colors = ['#7c3aed','#8b5cf6','#a855f7','#c084fc','#d8b4fe','#ede9fe','#a855f7','#7c3aed','#6d28d9'];
+
+  // Draw Fibonacci squares + arcs
+  let x = cx - 21*scale, y = cy - 13*scale;
+  const positions = [
+    // [corner x, corner y, arc center x, arc center y, start, end]
+    [x, y, x + 1*scale, y + 1*scale, Math.PI, 1.5*Math.PI],
+    [x + 1*scale, y, x + 1*scale, y + 1*scale, 1.5*Math.PI, 2*Math.PI],
+    [x, y + 1*scale, x + 1*scale, y + 1*scale, 0, 0.5*Math.PI],
+    [x, y - 2*scale, x + 1*scale, y - 2*scale + 2*scale, Math.PI*0.5, Math.PI],
+    [x - 3*scale, y - 2*scale, x - 3*scale + 3*scale, y - 2*scale + 3*scale, 0, 0.5*Math.PI],
+    [x - 3*scale, y + 1*scale, x - 3*scale + 5*scale, y + 1*scale - 5*scale + 5*scale, Math.PI*0.5, Math.PI],
+    [x + 2*scale, y - 7*scale, x + 2*scale - 8*scale + 8*scale, y - 7*scale + 8*scale, Math.PI, 1.5*Math.PI],
+    [x - 11*scale, y - 7*scale, x - 11*scale + 13*scale, y - 7*scale + 13*scale, 1.5*Math.PI, 2*Math.PI],
+  ];
+
+  let progress = 0;
+  function animate() {
+    ctx.clearRect(0, 0, W, H);
+    // Draw all arcs up to current progress
+    const total = positions.length;
+    const shown = Math.min(Math.floor(progress), total);
+    for (let i = 0; i < shown; i++) {
+      const p = positions[i];
+      const r = fibs[i+1] * scale;
+      drawArc(p[2], p[3], r, p[4], p[5], colors[i]);
+    }
+    if (progress < total) {
+      progress += 0.04;
+      requestAnimationFrame(animate);
+    }
+  }
+  animate();
+
+  // Label
+  ctx.fillStyle = 'rgba(168,85,247,0.4)';
+  ctx.font = '11px Segoe UI';
+  ctx.fillText('Spirala Fibonacci', 8, H - 8);
+})();
+
+/* ============================================================
+   GOLDEN RATIO CANVAS
+============================================================ */
+(function drawGoldenRatio() {
+  const canvas = document.getElementById('goldenCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const fibs = generateFibonacci(15, 1);
+  const ratios = fibs.slice(1).map((n, i) => n / fibs[i]);
+  const phi = 1.6180339887;
+
+  const pad = 40, chartW = W - pad*2, chartH = H - pad*2;
+  const minR = Math.min(...ratios), maxR = Math.max(...ratios);
+
+  function toX(i) { return pad + (i / (ratios.length-1)) * chartW; }
+  function toY(v) { return pad + chartH - ((v - minR) / (maxR - minR)) * chartH; }
+
+  ctx.clearRect(0, 0, W, H);
+
+  // Grid
+  ctx.strokeStyle = 'rgba(45,45,107,0.5)'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad + (i/4)*chartH;
+    ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(W-pad, y); ctx.stroke();
+  }
+
+  // φ line
+  const phiY = toY(phi);
+  ctx.strokeStyle = 'rgba(245,158,11,0.6)'; ctx.lineWidth = 1.5;
+  ctx.setLineDash([6,4]);
+  ctx.beginPath(); ctx.moveTo(pad, phiY); ctx.lineTo(W-pad, phiY); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#f59e0b'; ctx.font = '12px Segoe UI';
+  ctx.fillText('φ = 1.618…', W - pad - 80, phiY - 6);
+
+  // Ratio curve
+  ctx.strokeStyle = '#a855f7'; ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ratios.forEach((r, i) => {
+    if (i === 0) ctx.moveTo(toX(i), toY(r));
+    else ctx.lineTo(toX(i), toY(r));
+  });
+  ctx.stroke();
+
+  // Dots
+  ratios.forEach((r, i) => {
+    ctx.beginPath();
+    ctx.arc(toX(i), toY(r), 5, 0, Math.PI*2);
+    ctx.fillStyle = '#7c3aed'; ctx.fill();
+    ctx.strokeStyle = '#a855f7'; ctx.lineWidth = 1.5; ctx.stroke();
+
+    // Label
+    ctx.fillStyle = '#94a3b8'; ctx.font = '10px Segoe UI';
+    ctx.fillText(r.toFixed(3), toX(i)-14, toY(r)-10);
+  });
+
+  // Axis labels
+  ctx.fillStyle = '#64748b'; ctx.font = '11px Segoe UI';
+  ctx.fillText('F(n)/F(n-1)', pad, pad - 6);
+  ctx.fillText('n →', W - pad, H - 6);
+})();
+
+/* ============================================================
+   SCROLL REVEAL
+============================================================ */
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('in'); });
+}, { threshold: 0.12 });
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+/* ============================================================
+   NAV ACTIVE
+============================================================ */
+function setActive(el) {
+  document.querySelectorAll('nav a').forEach(a => a.classList.remove('active'));
+  el.classList.add('active');
+}
+
+/* ============================================================
+   SCORE STORAGE
+   Stores top 5 scores in localStorage.
+============================================================ */
+function getScores() {
+  try { return JSON.parse(localStorage.getItem('fib_scores') || '[]'); } catch { return []; }
+}
+function saveScore(score, diff) {
+  const scores = getScores();
+  scores.push({ score, diff, date: new Date().toLocaleDateString('ro-RO') });
+  scores.sort((a,b) => b.score - a.score);
+  localStorage.setItem('fib_scores', JSON.stringify(scores.slice(0, 5)));
+}
+function getHighScore() {
+  const s = getScores();
+  return s.length ? s[0].score : 0;
+}
+
+/* ============================================================
+   AUDIO (simple beeps via Web Audio)
+============================================================ */
+let audioCtx = null;
+function getAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+function playBeep(freq, dur, type='sine', vol=0.2) {
+  try {
+    const ctx = getAudio();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type; osc.frequency.value = freq;
+    gain.gain.setValueAtTime(vol, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + dur);
+  } catch {}
+}
+function soundCorrect() { playBeep(660, 0.15); setTimeout(() => playBeep(880, 0.15), 120); }
+function soundWrong()   { playBeep(220, 0.3, 'sawtooth', 0.15); }
+function soundTick()    { playBeep(440, 0.05, 'sine', 0.08); }
+
+/* ============================================================
+   GAME STATE
+============================================================ */
+const DIFF = {
+  easy:   { time: 15, startLen: 4, grow: 6 },
+  medium: { time: 10, startLen: 5, grow: 4 },
+  hard:   { time:  7, startLen: 6, grow: 2 },
+};
+let state = {
+  running: false, diff: 'easy',
+  score: 0, round: 0,
+  timer: null, timeLeft: 10,
+  currentAnswer: 0, fibStart: 0,
+};
+
+/* ============================================================
+   UI HELPERS
+============================================================ */
+function $(id) { return document.getElementById(id); }
+function showEl(id, show=true) { $(id).style.display = show ? '' : 'none'; }
+
+function updateTimerRing(pct) {
+  const circ = 188.5;
+  $('timerCircle').style.strokeDashoffset = circ - circ * pct;
+  // Color shift
+  if (pct < 0.3) $('timerCircle').style.stroke = '#ef4444';
+  else if (pct < 0.6) $('timerCircle').style.stroke = '#f59e0b';
+  else $('timerCircle').style.stroke = 'var(--accent2)';
+}
+
+function showFeedback(msg, type) {
+  const el = $('feedback');
+  el.textContent = msg;
+  el.className = type;
+  setTimeout(() => { el.textContent = ''; el.className = ''; }, 900);
+}
+
+function renderLeaderboard() {
+  const scores = getScores();
+  const container = $('lbEntries');
+  if (!scores.length) { container.innerHTML = '<p style="color:var(--text2);text-align:center;font-size:.9rem">Niciun scor salvat încă.</p>'; return; }
+  container.innerHTML = scores.map((s, i) => `
+    <div class="lb-entry">
+      <span><span class="rank">#${i+1}</span>${s.date} <small style="color:var(--text2)">[${s.diff}]</small></span>
+      <span class="pts">${s.score} pts</span>
+    </div>`).join('');
+}
+
+/* ============================================================
+   DIFFICULTY
+============================================================ */
+function setDiff(btn) {
+  document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  state.diff = btn.dataset.diff;
+}
+
+/* ============================================================
+   GAME LOGIC
+============================================================ */
+function startGame() {
+  clearInterval(state.timer);
+  state.running = true;
+  state.score = 0;
+  state.round = 0;
+  state.fibStart = 0;
+
+  $('scoreVal').textContent = '0';
+  $('hiScoreVal').textContent = getHighScore();
+  $('feedback').textContent = '';
+  $('feedback').className = '';
+
+  showEl('startOverlay', false);
+  showEl('gameOverOverlay', false);
+  showEl('scoreRow', true);
+  showEl('inputRow', true);
+  $('diffRow').style.pointerEvents = 'none';
+  $('diffRow').style.opacity = '.5';
+
+  nextRound();
+}
+
+function nextRound() {
+  state.round++;
+  const cfg = DIFF[state.diff];
+  // Increase sequence length every cfg.grow correct answers
+  const extraLen = Math.floor((state.round - 1) / cfg.grow);
+  const len = cfg.startLen + extraLen;
+
+  // Pick a random starting index that keeps numbers manageable
+  state.fibStart = Math.floor(Math.random() * Math.min(state.round, 10));
+  const seq = generateFibonacci(len + 1, state.fibStart);
+  state.currentAnswer = seq[seq.length - 1];
+  const shown = seq.slice(0, -1);
+
+  // Render sequence
+  const container = $('seqGame');
+  container.innerHTML = '';
+  shown.forEach((n, i) => {
+    const el = document.createElement('div');
+    el.className = 'n';
+    el.textContent = n;
+    el.style.animationDelay = `${i * 60}ms`;
+    container.appendChild(el);
+  });
+  const q = document.createElement('div');
+  q.className = 'n question';
+  q.textContent = '?';
+  container.appendChild(q);
+
+  // Reset input
+  const inp = $('answerInput');
+  inp.value = '';
+  inp.className = '';
+  inp.focus();
+
+  // Start timer
+  state.timeLeft = DIFF[state.diff].time;
+  $('timerNum').textContent = state.timeLeft;
+  updateTimerRing(1);
+  clearInterval(state.timer);
+  state.timer = setInterval(tick, 1000);
+}
+
+function tick() {
+  state.timeLeft--;
+  $('timerNum').textContent = state.timeLeft;
+  updateTimerRing(state.timeLeft / DIFF[state.diff].time);
+  if (state.timeLeft <= 3) soundTick();
+  if (state.timeLeft <= 0) {
+    clearInterval(state.timer);
+    endGame('⏰ Timp expirat!');
+  }
+}
+
+function submitAnswer() {
+  if (!state.running) return;
+  const inp = $('answerInput');
+  const val = parseInt(inp.value.trim(), 10);
+  if (isNaN(val)) { inp.focus(); return; }
+
+  if (val === state.currentAnswer) {
+    // Correct
+    clearInterval(state.timer);
+    const bonus = state.timeLeft * (state.diff === 'hard' ? 3 : state.diff === 'medium' ? 2 : 1);
+    state.score += 10 + bonus;
+    $('scoreVal').textContent = state.score;
+    inp.className = 'correct';
+    showFeedback(`✅ Corect! +${10 + bonus} pts`, 'correct');
+    soundCorrect();
+    setTimeout(nextRound, 700);
+  } else {
+    // Wrong
+    inp.className = 'wrong';
+    showFeedback(`❌ Greșit! Răspunsul era ${state.currentAnswer}`, 'wrong');
+    soundWrong();
+    clearInterval(state.timer);
+    setTimeout(() => endGame('Răspuns greșit!'), 800);
+  }
+}
+
+function endGame(reason) {
+  state.running = false;
+  clearInterval(state.timer);
+  showEl('inputRow', false);
+  showEl('scoreRow', false);
+  $('seqGame').innerHTML = '';
+  $('diffRow').style.pointerEvents = '';
+  $('diffRow').style.opacity = '';
+
+  const hi = getHighScore();
+  const isRecord = state.score > 0 && state.score >= hi;
+
+  saveScore(state.score, state.diff);
+
+  $('finalScore').textContent = state.score + ' pts';
+  $('hiScoreVal').textContent = getHighScore();
+
+  const recMsg = $('recordMsg');
+  recMsg.style.display = isRecord && state.score > 0 ? '' : 'none';
+
+  renderLeaderboard();
+  showEl('gameOverOverlay', true);
+}
+
+// Enter key submits
+document.getElementById('answerInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') submitAnswer();
+});
+
+// Init high score display
+document.querySelector('.score-box.gold .val').textContent = getHighScore();
+</script>
+</body>
+</html>
